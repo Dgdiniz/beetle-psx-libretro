@@ -5443,11 +5443,7 @@ bool retro_load_game_special(unsigned game_type, const struct retro_game_info *i
    return false;
 }
 
-#ifdef EMSCRIPTEN
-static bool cdimagecache = true;
-#else
 static bool cdimagecache = false;
-#endif
 
 static bool boot = true;
 
