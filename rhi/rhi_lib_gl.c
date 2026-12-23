@@ -4100,6 +4100,12 @@ static void gl_renderer_draw(gl_renderer *renderer)
       glBindTexture(GL_TEXTURE_2D, renderer->palette_texture.id);
       glUniform1ui(renderer->cmd_loc[GL_CMD_LOC_FEEDBACK_UPSCALING],
             renderer->fb_feedback_texture.id ? renderer->internal_upscaling : 0);
+      /* Presenting the last frame left fb_out on unit 1, where the program
+       * reads an HD texture when a batch has one. WebGL refuses a draw whose
+       * program samples a unit that holds the texture being drawn to, read
+       * or not. */
+      glActiveTexture(GL_TEXTURE1);
+      glBindTexture(GL_TEXTURE_2D, 0);
       glActiveTexture(GL_TEXTURE0);
    }
 
