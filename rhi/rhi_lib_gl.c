@@ -4229,6 +4229,13 @@ static void gl_renderer_draw(gl_renderer *renderer)
                 * Native RGB5 retains its paired truncation compensation. */
                blend_src = !native_average && !renderer->fb_out_fp16 ?
                      GL_ONE_MINUS_CONSTANT_ALPHA : GL_CONSTANT_ALPHA;
+#ifdef HAVE_OPENGLES3
+               /* The constant set above for it has an alpha of 1. WebGL
+                * refuses the constant's alpha for one side of the blend with
+                * its colour for the other, whatever they hold. */
+               if (native_average)
+                  blend_src = GL_ONE;
+#endif
                blend_dst = native_average ? GL_CONSTANT_COLOR : GL_CONSTANT_ALPHA;
                break;
             /* 1.0xB + 1.0 x F */
