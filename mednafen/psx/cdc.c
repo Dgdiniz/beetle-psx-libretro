@@ -126,6 +126,11 @@ enum
    DS_RESETTING
 };
 
+/* What the console sees once a disc is put in, by its own clock: the lid
+ * open for a while longer, and then the disc turning until it can be read. */
+#define LID_OPEN_CLOCKS     33868800
+#define DISC_STARTUP_CLOCKS 33868800
+
 /* Command-table entry.  Was a nested type inside class PS_CDC; now
  * a free struct visible only inside this translation unit. */
 typedef struct CDC_CTEntry
@@ -321,7 +326,7 @@ void PS_CDC_SetDisc(PS_CDC *cdc, bool tray_open, CDIF *cdif, const char *disc_id
    else
    {
       cdc->HeaderBufValid = false;
-      cdc->DiscStartupDelay = (int64_t)1000 * 33868800 / 1000;
+      cdc->DiscStartupDelay = LID_OPEN_CLOCKS + DISC_STARTUP_CLOCKS;
       cdc->DiscChanged = true;
 
       CDIF_ReadTOC(cdc->Cur_CDIF, &cdc->toc);
@@ -733,7 +738,12 @@ uint8_t PS_CDC_MakeStatus(PS_CDC *cdc, bool cmd_error)
    if(cmd_error)
       ret |= 0x01;
 
-   cdc->DiscChanged = false;  /* FIXME: Only do it on NOP command execution? */
+   /* A frontend may change the disc between two frames, where a hand takes
+    * seconds with the lid open all along. A game may want to see it open in
+    * more than one status before it takes the disc for a new one: Parasite
+    * Eve II went on asking for its other disc. */
+   if(cdc->DiscStartupDelay <= DISC_STARTUP_CLOCKS)
+      cdc->DiscChanged = false;  /* FIXME: Only do it on NOP command execution? */
 
    return(ret);
 }
