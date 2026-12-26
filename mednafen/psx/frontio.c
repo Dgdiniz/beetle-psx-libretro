@@ -1996,6 +1996,24 @@ static void InputDevice_DualShock_SetAMCT(InputDevice *self_, bool enabled)
    self->am_prev_info = self->analog_mode;
 }
 
+/* Whether the buttons held are the ones that stand for the pad's ANALOG button,
+ * and no other. */
+static bool InputDevice_DualShock_AnalogComboHeld(const InputDevice_DualShock *self)
+{
+   return self->amct_enabled
+      && self->buttons[0] == analog_combo[0]
+      && self->buttons[1] == analog_combo[1];
+}
+
+/* One half of the buttons as the pad answers with them, 0 where one is held.
+ * The ANALOG button is between the player and the pad, and the console never
+ * hears of it: a game is not given the buttons that stand for it either, or
+ * they would open its menu or turn its view while the mode changes. */
+static uint8_t InputDevice_DualShock_ButtonsAnswered(const InputDevice_DualShock *self, unsigned half)
+{
+   return 0xFF ^ (InputDevice_DualShock_AnalogComboHeld(self) ? 0 : self->buttons[half]);
+}
+
 /*  */
 /*  This simulates the behavior of the actual DualShock(analog toggle button evaluation is suspended while DTR is active). */
 /*  Call in Update(), and whenever dtr goes inactive in the port access code. */
@@ -2009,7 +2027,7 @@ static void InputDevice_DualShock_CheckManualAnaModeChange(InputDevice *self_)
 
       if(self->amct_enabled)
       {
-         if(self->buttons[0] == analog_combo[0] && self->buttons[1] == analog_combo[1])
+         if(InputDevice_DualShock_AnalogComboHeld(self))
          {
             if(self->combo_anatoggle_counter == -1)
                self->combo_anatoggle_counter = 0;
@@ -2365,8 +2383,8 @@ static bool InputDevice_DualShock_Clock(InputDevice *self_, bool TxD, int32_t *d
                self->transmit_pos = 0;
                if(self->analog_mode)
                {
-                  self->transmit_buffer[1] = 0xFF ^ self->buttons[0];
-                  self->transmit_buffer[2] = 0xFF ^ self->buttons[1];
+                  self->transmit_buffer[1] = InputDevice_DualShock_ButtonsAnswered(self, 0);
+                  self->transmit_buffer[2] = InputDevice_DualShock_ButtonsAnswered(self, 1);
                   self->transmit_buffer[3] = self->axes[0][0];
                   self->transmit_buffer[4] = self->axes[0][1];
                   self->transmit_buffer[5] = self->axes[1][0];
@@ -2375,8 +2393,8 @@ static bool InputDevice_DualShock_Clock(InputDevice *self_, bool TxD, int32_t *d
                }
                else
                {
-                  self->transmit_buffer[1] = 0xFF ^ self->buttons[0];
-                  self->transmit_buffer[2] = 0xFF ^ self->buttons[1];
+                  self->transmit_buffer[1] = InputDevice_DualShock_ButtonsAnswered(self, 0);
+                  self->transmit_buffer[2] = InputDevice_DualShock_ButtonsAnswered(self, 1);
                   self->transmit_count = 3;
                }
             }
@@ -2483,8 +2501,8 @@ static bool InputDevice_DualShock_Clock(InputDevice *self_, bool TxD, int32_t *d
             self->transmit_pos = 0;
             if(self->analog_mode || self->mad_munchkins)
             {
-               self->transmit_buffer[0] = 0xFF ^ self->buttons[0];
-               self->transmit_buffer[1] = 0xFF ^ self->buttons[1];
+               self->transmit_buffer[0] = InputDevice_DualShock_ButtonsAnswered(self, 0);
+               self->transmit_buffer[1] = InputDevice_DualShock_ButtonsAnswered(self, 1);
                self->transmit_buffer[2] = self->axes[0][0];
                self->transmit_buffer[3] = self->axes[0][1];
                self->transmit_buffer[4] = self->axes[1][0];
@@ -2493,8 +2511,8 @@ static bool InputDevice_DualShock_Clock(InputDevice *self_, bool TxD, int32_t *d
             }
             else
             {
-               self->transmit_buffer[0] = 0xFF ^ self->buttons[0];
-               self->transmit_buffer[1] = 0xFF ^ self->buttons[1];
+               self->transmit_buffer[0] = InputDevice_DualShock_ButtonsAnswered(self, 0);
+               self->transmit_buffer[1] = InputDevice_DualShock_ButtonsAnswered(self, 1);
                self->transmit_count = 2;
 
                if(!(self->rumble_magic[2] & 0xFE))
