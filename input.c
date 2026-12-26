@@ -1,3 +1,5 @@
+#include <stdlib.h>
+
 #include "libretro.h"
 #include <retro_miscellaneous.h>
 #include <retro_inline.h>
@@ -784,6 +786,29 @@ static void input_handle_lightgun( INPUT_DATA *p_input, int iplayer, retro_input
    }
 }
 
+/* The D-pad as the left stick would press it, in a controller's bits (up 4,
+ * right 5, down 6, left 7): nothing until the stick is a quarter of the way
+ * out, then one direction, or two within 22.5 degrees of a diagonal (2/5 is
+ * the tangent of the angle where one begins). */
+static uint8_t input_dpad_of_left_stick( unsigned iplayer, retro_input_state_t input_state_cb )
+{
+   const int x = input_state_cb( iplayer, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
+         RETRO_DEVICE_ID_ANALOG_X ) / 256;
+   const int y = input_state_cb( iplayer, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT,
+         RETRO_DEVICE_ID_ANALOG_Y ) / 256;
+   uint8_t dpad = 0;
+
+   if ( x * x + y * y > 32 * 32 )
+   {
+      if ( abs( x ) * 5 > abs( y ) * 2 )
+         dpad |= ( x < 0 ) ? ( 1 << 7 ) : ( 1 << 5 );
+      if ( abs( y ) * 5 > abs( x ) * 2 )
+         dpad |= ( y < 0 ) ? ( 1 << 4 ) : ( 1 << 6 );
+   }
+
+   return dpad;
+}
+
 void input_update(bool libretro_supports_bitmasks, retro_input_state_t input_state_cb )
 {
    unsigned i;
@@ -823,6 +848,20 @@ void input_update(bool libretro_supports_bitmasks, retro_input_state_t input_sta
                      input_state_cb( iplayer, RETRO_DEVICE_JOYPAD, 0, input_map_controller[ i ] )
                      ? ( 1 << i ) : 0;
                }
+            }
+
+            /* The left stick of whoever asked for a DualShock presses the
+             * D-pad while the sticks are off. The DualShock alone knows when
+             * they are, and is handed the directions apart; where the game's
+             * profile plugged the pad without sticks in its place, they
+             * always are. */
+            p_input->u8[ 3 ] = 0;
+            if ( requested_input_type[ iplayer ] == RETRO_DEVICE_PS_DUALSHOCK )
+            {
+               if ( input_type[ iplayer ] == RETRO_DEVICE_PS_DUALSHOCK )
+                  p_input->u8[ 3 ] = input_dpad_of_left_stick( iplayer, input_state_cb );
+               else if ( input_type[ iplayer ] == RETRO_DEVICE_JOYPAD )
+                  p_input->buttons |= input_dpad_of_left_stick( iplayer, input_state_cb );
             }
 
             break;

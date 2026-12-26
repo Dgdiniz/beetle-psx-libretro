@@ -2184,6 +2184,12 @@ static void InputDevice_DualShock_UpdateInput(InputDevice *self_, const void *da
       }
    }
 
+   /* A DualShock starts with its sticks off, as the pad before it, which has
+    * none, and many games never turn them on. Until they are, the left stick
+    * presses the D-pad (see input_dpad_of_left_stick). */
+   if(!self->analog_mode)
+      self->buttons[0] |= d8[3];
+
    /* printf("%3d:%3d, %3d:%3d\n", axes[0][0], axes[0][1], axes[1][0], axes[1][1]); */
 
    /* printf("RUMBLE: 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x 0x%02x\n", rumble_magic[0], rumble_magic[1], rumble_magic[2], rumble_magic[3], rumble_magic[4], rumble_magic[5]); */
